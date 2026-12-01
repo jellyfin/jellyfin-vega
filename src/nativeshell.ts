@@ -30,7 +30,22 @@ export function createNativeShell() {
 					console.log('Initializing Vega OS native shell');
 				},
 				getDefaultLayout: () => 'tv',
-				getDeviceProfile: (profileBuilder) => profileBuilder(),
+				getDeviceProfile: (profileBuilder) => {
+					// Progressive MKV fallback can stall after seeking on Vega WebView.
+					const profile = profileBuilder({ enableMkvProgressive: false });
+					profile.TranscodingProfiles = profile.TranscodingProfiles.filter(
+						p => !(p.Type === 'Video' && p.Protocol === 'http')
+					);
+					for (const p of profile.TranscodingProfiles) {
+						if (p.Type === 'Video' && p.Protocol === 'hls') {
+							p.Container = 'mp4';
+							p.VideoCodec = 'hevc,h264';
+							p.AudioCodec = 'aac';
+							p.BreakOnNonKeyFrames = false;
+						}
+					}
+					return profile;
+				},
 				supports: (feature) => features.includes(feature.toLowerCase()),
 			},
 		};
